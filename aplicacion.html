@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistema de Gestión de Carritos y Pedidos</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .status-box { padding: 10px; margin-top: 15px; border-radius: 5px; }
+        .loading { background-color: #ffc107; }
+        .success { background-color: #28a745; color: white; }
+        .error { background-color: #dc3545; color: white; }
+        /* Simulación de la cámara de escaneo */
+        #qr-reader { border: 2px dashed #ccc; padding: 50px; text-align: center; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gestión de Inventario y Entrega</h1>
+
+        <div id="qr-reader" onclick="simulateQRScan()">
+            Haga clic para Simular Escaneo de QR (o use una librería real)
+        </div>
+
+        <div id="result" class="status-box loading" style="display:none;">Procesando...</div>
+
+        <h2>Estado del Carrito de Entrega</h2>
+        <p>Estado Actual del Carrito: <strong id="carrito-status">N/A</strong></p>
+        <button onclick="markAsDelivered()" id="deliver-btn" disabled>Marcar Carrito como Entregado</button>
+    </div>
+
+    <script>
+        const endpoint = 'aplicacion.php'; // ✅ CORREGIDO al nombre de tu archivo PHP
+        const resultDiv = document.getElementById('result');
+        const carritoStatus = document.getElementById('carrito-status');
+        const deliverBtn = document.getElementById('deliver-btn');
+        let currentCarritoId = null;
+
+        // --- FUNCIÓN CLAVE para manejar el error del 'Unexpected token <' ---
+        async function safelyParseJSON(response) {
+            try {
+                return await response.json();
+            } catch (e) {
+                // Si falla la conversión a JSON, leemos el error HTML/texto
+                const text = await response.text();
+                console.error("Error de parseo JSON. Respuesta del servidor:", text);
+                throw new Error("Respuesta inválida del servidor. Revisa la Consola (F12) para ver el error de PHP.");
+            }
+        }
+        // ------------------------------------------------------------------
+
+        // --- SIMULACIÓN DE ESCANEO REAL ---
+        function simulateQRScan() {
+            const scannedQR = "PEDIDO_XYZ_12345"; 
+            
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'status-box loading';
+            resultDiv.innerHTML = `Escaneado: <strong>${scannedQR}</strong>. Solicitando productos faltantes...`;
+            
+            processOrder(scannedQR);
+        }
+
+        // --- FUNCIÓN CENTRAL DE PETICIÓN AL BACKEND ---
+        async function processOrder(qrCode) {
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ qr_code: qrCode, action: 'request_order' })
+                });
+
+                // Usa la función segura
+                const data = await safelyParseJSON(response);
+                
+                if (data.status === 'success') {
+                    resultDiv.className = 'status-box success';
+                    resultDiv.innerHTML = `✅ Pedido completado. Productos faltantes listos.`;
+                    
+                    currentCarritoId = data.carrito_id;
+                    carritoStatus.innerHTML = `<span style="color: blue; font-weight: bold;">Lleno (ID: ${currentCarritoId})</span>`;
+                    deliverBtn.disabled = false;
+                    
+                    let productsHtml = "<ul>";
+                    data.products.forEach(p => { productsHtml += `<li>${p}</li>` });
+                    productsHtml += "</ul>";
+                    resultDiv.innerHTML += productsHtml;
+
+                } else {
+                    resultDiv.className = 'status-box error';
+                    resultDiv.innerHTML = `❌ Error: ${data.message}`;
+                }
+
+            } catch (e) {
+                resultDiv.className = 'status-box error';
+                resultDiv.innerHTML = `❌ Error de conexión o formato: ${e.message}`; 
+            }
+        }
+
+        // --- FUNCIÓN PARA MARCAR COMO ENTREGADO ---
+        async function markAsDelivered() {
+            if (!currentCarritoId) return;
+
+            resultDiv.className = 'status-box loading';
+            resultDiv.innerHTML = `Marcando carrito ${currentCarritoId} como entregado...`;
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ carrito_id: currentCarritoId, action: 'mark_delivered' })
+                });
+
+                // Usa la función segura
+                const data = await safelyParseJSON(response);
+
+                if (data.status === 'success') {
+                    resultDiv.className = 'status-box success';
+                    resultDiv.innerHTML = `✅ Carrito ${currentCarritoId} marcado como entregado. Esperando nueva petición.`;
+                    
+                    carritoStatus.innerHTML = `<span style="color: green;">Entregado (Limpio)</span>`;
+                    deliverBtn.disabled = true;
+                    currentCarritoId = null;
+
+                } else {
+                    resultDiv.className = 'status-box error';
+                    resultDiv.innerHTML = `❌ Error al marcar como entregado: ${data.message}`;
+                }
+            } catch (e) {
+                resultDiv.className = 'status-box error';
+                resultDiv.innerHTML = `❌ Error de conexión o formato: ${e.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

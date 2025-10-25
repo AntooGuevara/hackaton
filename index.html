@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Inventario y Entrega</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 50px;
+        }
+        h1, h2 {
+            margin-bottom: 30px;
+        }
+        #qrScannerArea {
+            width: 400px;
+            height: 150px;
+            margin: 0 auto 50px auto;
+            border: 2px dashed #ccc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            color: #666;
+            font-size: 16px;
+        }
+        #qrScannerArea:hover {
+            border-color: #999;
+            color: #333;
+        }
+        .status-section {
+            margin-top: 30px;
+        }
+        #currentCartState {
+            font-weight: bold;
+            font-size: 1.2em;
+            margin: 10px 0 20px 0;
+        }
+        /* Estilos para los 3 estados del carrito */
+        .estado-limpio { color: green; }
+        .estado-sucio { color: orange; }
+        .estado-danado { color: red; }
+        
+        #deliverBtn {
+            padding: 8px 15px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            background-color: #f0f0f0;
+            border-radius: 4px;
+        }
+        #deliverBtn:hover:not(:disabled) {
+            background-color: #e0e0e0;
+        }
+        #deliverBtn:disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .pedido-msg {
+            margin-top: 15px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Gestión de Inventario y Entrega</h1>
+
+    <div id="qrScannerArea" onclick="processQR()">
+        Haga clic para Simular Escaneo de QR (o use una librería real)
+    </div>
+
+    <div class="status-section">
+        <h2>Estado del Carrito de Entrega</h2>
+        
+        <p>Estado Actual del Carrito: <span id="currentCartState" class="estado-limpio">N/A</span></p>
+
+        <p class="pedido-msg" id="orderMessage">Esperando escaneo de QR...</p>
+
+        <button id="deliverBtn" onclick="deliverCart()" disabled>
+            Marcar Carrito como Entregado
+        </button>
+    </div>
+
+<script>
+    // Variables de Estado
+    let cartState = 'Limpio'; // Inicialmente puede ser 'Limpio' o 'N/A'
+    let isCartFull = false; // Indica si el carrito ha sido "llenado"
+
+    // Lista de productos simulada
+    const productsNeeded = ["Producto A", "Producto B", "Producto C"];
+    
+    // Referencias a elementos del DOM
+    const cartStateElement = document.getElementById('currentCartState');
+    const orderMessageElement = document.getElementById('orderMessage');
+    const deliverBtn = document.getElementById('deliverBtn');
+
+    /**
+     * Función para actualizar la visualización del estado del carrito.
+     */
+    function updateCartDisplay() {
+        cartStateElement.textContent = cartState;
+        
+        // Limpiar clases y aplicar la clase de estilo correspondiente
+        cartStateElement.className = '';
+        if (cartState === 'Limpio') {
+            cartStateElement.classList.add('estado-limpio');
+        } else if (cartState === 'Sucio') {
+            cartStateElement.classList.add('estado-sucio');
+        } else if (cartState === 'Dañado') {
+            cartStateElement.classList.add('estado-danado');
+        } else if (cartState === 'N/A') {
+            cartStateElement.classList.remove('estado-limpio', 'estado-sucio', 'estado-danado');
+        }
+        
+        // El botón de entrega se habilita solo si el carrito está lleno
+        deliverBtn.disabled = !isCartFull;
+    }
+
+    /**
+     * Simula la recepción del QR, la llegada del avión y el llenado del carrito.
+     */
+    function processQR() {
+        // Simular un ID de QR (ej. P001)
+        const qrCode = 'Pedido_' + Math.floor(Math.random() * 100);
+        isCartFull = false;
+        deliverBtn.disabled = true; // Deshabilitar mientras se procesa
+
+        // 1. Simular Petición y Llegada del Avión
+        orderMessageElement.textContent = `QR '${qrCode}' recibido. Solicitando productos faltantes...`;
+        
+        // 1.5. Simulación de la espera del Avión
+        setTimeout(() => {
+            orderMessageElement.textContent = `✈️ Productos en camino (Avión). Espera de llegada...`;
+            
+            // 2. Simulación del Carrito Relleno
+            setTimeout(() => {
+                const products = productsNeeded.join(', ');
+                orderMessageElement.innerHTML = `✅ **Llegada completa.** Carrito lleno con: ${products}.`;
+                
+                isCartFull = true;
+                updateCartDisplay(); // Habilita el botón de entrega
+                
+            }, 3000); // Simula la llegada del avión (3 segundos)
+            
+        }, 1500); // Simula el tiempo de procesamiento de la petición (1.5 segundos)
+    }
+
+    /**
+     * Simula la entrega del carrito y el cambio de estado para la siguiente petición.
+     */
+    function deliverCart() {
+        if (!isCartFull) return; // Solo permitir si está lleno
+        
+        // 3. Se entrega el carrito y se marca como entregado
+        orderMessageElement.textContent = "📦 Carrito entregado. Marcado como 'Entregado'.";
+        isCartFull = false;
+        deliverBtn.disabled = true;
+
+        // 4. Espera de nueva petición y asignación de un nuevo estado al carrito
+        setTimeout(() => {
+            orderMessageElement.textContent = "Esperando nueva petición...";
+            
+            // Asignar un nuevo estado de carrito para la siguiente ronda (Aleatorio)
+            const states = ['Sucio', 'Dañado', 'Limpio'];
+            cartState = states[Math.floor(Math.random() * states.length)];
+            
+            updateCartDisplay();
+        }, 2000); 
+    }
+    
+    // Inicializar el estado al cargar la página
+    function init() {
+        cartState = 'N/A';
+        updateCartDisplay();
+    }
+    window.onload = init;
+</script>
+
+</body>
+</html>
